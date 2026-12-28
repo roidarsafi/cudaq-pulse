@@ -33,9 +33,15 @@ runs:
         if [[ -n "$PLATFORM" ]]; then args+=(--platform "$PLATFORM"); fi
         archive="$(python3 tools/fetch-mlir-toolchain.py --print-archive-name ${args[@]+"${args[@]}"})"
         tag="$(python3 -c 'import json; print(json.load(open("tools/mlir-toolchain.lock.json"))["release_tag"])')"
+        # The repository the lock names, not the one that runs this: a fork has no
+        # toolchain release of its own.
+        repo="$(python3 -c 'import json; print("/".join(json.load(open("tools/mlir-toolchain.lock.json"))["base_url"].split("/")[3:5]))')"
         mkdir -p .cache/mlir/downloads
-        gh release download "$tag" --repo "$GITHUB_REPOSITORY" \
-          --pattern "$archive" --dir .cache/mlir/downloads --clobber
+        gh release download "$tag" --repo "$repo" \
+          --pattern "$archive" --dir .cache/mlir/downloads --clobber || {
+          echo "::error title=MLIR toolchain::could not download $archive from release $tag of $repo"
+          exit 1
+        }
         if [[ "$UNPACK" == "true" ]]; then
           python3 tools/fetch-mlir-toolchain.py ${args[@]+"${args[@]}"}
         fi
